@@ -1,62 +1,56 @@
 import { type Request, type Response } from "express";
+import { getFirestore } from "firebase-admin/firestore";
 
-type TUser = {
-    id: number,
+type User = {
     name: string,
     email: string
 }
 
-let id = 0;
-const users: TUser[] = []
-
 export class UsersController {
-    static getAll(req: Request, res: Response) {
+    static async getAll(req: Request, res: Response) {
+        const snapshot = await getFirestore().collection("users").get();
+        const users = snapshot.docs.map(doc => {
+            return {
+                id: doc.id,
+                ...doc.data()
+            }
+        })
+
         res.send(users);
     }
 
-    static getById(req: Request, res: Response) {
-        const userId = Number(req.params.id)
-        const user = users.find(user => user.id === userId)
+    static async getById(req: Request<{ id: string }>, res: Response) {
+        const userId = req.params.id;
+        const doc = await getFirestore().collection("users").doc(userId).get();
 
-        if (user) {
-            return res.send(user)
-        }
-
-        return res.send("Usuário não encontrado")
+        res.send({
+            id: doc.id,
+            ...doc.data()
+        })
     }
 
-    static create(req: Request, res: Response) {
+    static async create(req: Request, res: Response) {
         const user = req.body
-        user.id = ++id;
-        users.push(user)
-        res.send(users)
+        const savedUser = await getFirestore().collection("users").add(user)
+        res.send(savedUser.id)
     }
 
-    static update(req: Request, res: Response) {
-        const userId = Number(req.params.id)
-        const user = users.find(user => user.id === userId)
+    static async update(req: Request<{ id: string }>, res: Response) {
+        const userId = req.params.id;
+        const user = req.body as User;
 
-        const userName = req.body.name
-        const userEmail = req.body.email
+        await getFirestore().collection("users").doc(userId).set({
+            name: user.name,
+            email: user.email
+        })
 
-        if (user) {
-            user.name = userName
-            user.email = userEmail
-            return res.send(user)
-        }
-
-        return res.send("Usuário não encontrado")
+        res.send("Usuário alterado com sucesso!")
     }
 
-    static delete(req: Request, res: Response) {
-        const userId = Number(req.params.id)
-        const userIndex = users.findIndex(user => user.id === userId)
+    static async delete(req: Request<{ id: string }>, res: Response) {
+        const userId = req.params.id
+        await getFirestore().collection("users").doc(userId).delete()
 
-        if (userIndex !== -1) {
-            users.splice(userIndex, 1)
-            return res.send(users)
-        }
-
-        return res.send("Usuário não encontrado")
+        res.send("Usuário deletado com sucesso!")
     }
 }

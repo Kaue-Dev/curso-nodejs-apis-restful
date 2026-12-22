@@ -1,6 +1,8 @@
 import express from "express";
 import { routes } from "./routes";
+import { initializeApp } from "firebase-admin";
 
+initializeApp();
 const app = express();
 routes(app);
 
